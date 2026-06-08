@@ -1,8 +1,13 @@
 package com.udacity.webcrawler.profiler;
 
 import javax.inject.Inject;
+
+import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.Writer;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.ZonedDateTime;
@@ -25,21 +30,66 @@ final class ProfilerImpl implements Profiler {
     this.startTime = ZonedDateTime.now(clock);
   }
 
+  @Profiled
+  public boolean isClassProfiled(Class<?> klasse) throws IllegalArgumentException {
+    Method[] methods = klasse.getDeclaredMethods();
+    if (methods.length == 0)
+      return false;
+    for (Method method : methods) {
+      if (method.getAnnotation(Profiled.class) != null) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   @Override
   public <T> T wrap(Class<T> klass, T delegate) {
     Objects.requireNonNull(klass);
 
-    // TODO: Use a dynamic proxy (java.lang.reflect.Proxy) to "wrap" the delegate in a
-    //       ProfilingMethodInterceptor and return a dynamic proxy from this method.
-    //       See https://docs.oracle.com/javase/10/docs/api/java/lang/reflect/Proxy.html.
+    // TODO: Use a dynamic proxy (java.lang.reflect.Proxy) to "wrap" the delegate in
+    // a
+    // ProfilingMethodInterceptor and return a dynamic proxy from this method.
+    // See https://docs.oracle.com/javase/10/docs/api/java/lang/reflect/Proxy.html.
 
-    return delegate;
+    if (!isClassProfiled(klass)) {
+      throw new IllegalArgumentException(
+          "No profiled method !!");
+    }
+
+    ProfilingMethodInterceptor profilingMethodInterceptor = new ProfilingMethodInterceptor(
+        this.clock,
+        delegate,
+        this.state,
+        this.startTime);
+
+    @SuppressWarnings("unchecked")
+    Object proxy = (T) Proxy.newProxyInstance(
+        ProfilerImpl.class.getClassLoader(),
+        new Class[] { klass },
+        profilingMethodInterceptor);
+
+    return (T) proxy;
+
   }
 
   @Override
-  public void writeData(Path path) {
-    // TODO: Write the ProfilingState data to the given file path. If a file already exists at that
-    //       path, the new data should be appended to the existing file.
+  public void writeData(Path path) throws IOException {
+    // TODO: Write the ProfilingState data to the given file path. If a file already
+    // exists at that
+    // path, the new data should be appended to the existing file.
+
+    Objects.requireNonNull(path);
+    if (Files.notExists(path)) {
+      Files.createFile(path);
+    }
+    try {
+      BufferedWriter writer = Files.newBufferedWriter(path);
+      writeData(writer);
+    } catch (IOException ioe) {
+      ioe.printStackTrace();
+    }
+
   }
 
   @Override

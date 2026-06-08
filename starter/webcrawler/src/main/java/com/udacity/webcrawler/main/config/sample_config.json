@@ -1,5 +1,5 @@
 {
-  "startPages": ["https://openlibrary.org/"],
+  "startPages": ["https://google.com/"],
   "ignoredUrls": [
     "https://openlibrary.org/about.*",
     "https://openlibrary.org/people.*"
