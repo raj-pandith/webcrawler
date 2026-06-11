@@ -42,6 +42,12 @@ final class ProfilingMethodInterceptor implements InvocationHandler {
     // methods, the interceptor should record how long the method call took, using
     // the
     // ProfilingState methods.
+
+    // Guard against profiling Object.equals() to prevent infinite recursion
+    if (method.getDeclaringClass() == Object.class && method.getName().equals("equals")) {
+      return method.invoke(this.target, args);
+    }
+
     Object ans = null;
     Instant start = null;
     boolean profiled = method.getAnnotation(Profiled.class) != null;
@@ -52,6 +58,8 @@ final class ProfilingMethodInterceptor implements InvocationHandler {
       ans = method.invoke(this.target, args);
     } catch (InvocationTargetException invocationTargetException) {
       throw invocationTargetException.getTargetException();
+    } catch (IllegalAccessException illegalAccessException) {
+      throw new RuntimeException(illegalAccessException);
     } finally {
       if (profiled) {
         Duration duration = Duration.between(start, clock.instant());
